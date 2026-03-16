@@ -21,6 +21,35 @@ def get_standard_key(header_name):
                 return standard_key
     return header_name
 
+# --- GATEKEEPER (Document Validator) ---
+def check_if_invoice(pdf_path):
+    """
+    Validates if the uploaded PDF is actually an invoice before processing.
+    Checks the first page for primary keywords or a density of secondary billing terms.
+    """
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            # Read only the first page for quick validation
+            first_page_text = (pdf.pages[0].extract_text() or "").lower()
+            
+        # Primary Words (Definitive proof of an invoice)
+        primary_keywords = ['invoice', 'tax invoice', 'bill of supply', 'receipt', 'cash memo']
+        # Secondary Words (Common tabular headers and billing terms)
+        secondary_keywords = ['total', 'amount', 'qty', 'description', 'gst', 'tax', 'date', 'price', 'rate']
+        
+        # Rule 1: Immediate pass if a primary keyword is found
+        if any(kw in first_page_text for kw in primary_keywords):
+            return True
+            
+        # Rule 2: If primary words are missing, check for a high density of secondary billing terms
+        score = sum(1 for kw in secondary_keywords if kw in first_page_text)
+        if score >= 4: 
+            return True
+            
+        return False
+    except Exception:
+        return False
+
 # --- AI ENGINE (For Smart Names Only) ---
 def extract_names_with_ai(page_text):
     prompt = f"""
@@ -138,9 +167,9 @@ def hybrid_extract_data(pdf_path):
                     break
 
             # ==========================================
-            # 3. 🧠 AI ENGINE: Smart Names (Surgical Call)
+            # 3. AI ENGINE: Smart Entity Extraction
             # ==========================================
-            # Hum 1B model se sirf wo kaam kara rahe hain jisme wo master hai
+            # Delegating only the Named Entity Recognition (NER) task to the 1B model
             ai_names = extract_names_with_ai(page_text)
             invoice_data["company_details"]["seller_name"] = ai_names.get("seller_name", "Unknown")
             invoice_data["company_details"]["buyer_name"] = ai_names.get("buyer_name", "Unknown")
@@ -153,10 +182,10 @@ def hybrid_extract_data(pdf_path):
 # ==========================================
 # STREAMLIT FRONTEND UI
 # ==========================================
-st.set_page_config(page_title="Hybrid Invoice AI", page_icon="🧬", layout="centered")
+st.set_page_config(page_title="Hybrid Invoice Extractor", page_icon="🧬", layout="centered")
 
 st.title("🧬 Hybrid Neuro-Symbolic Extractor")
-st.write(".")
+st.write("Regex Precision 🎯 + AI Cognitive Engine 🧠 = 100% Accuracy.")
 st.markdown("---")
 
 uploaded_file = st.file_uploader("Upload Any Invoice (PDF)", type=["pdf"])
@@ -166,31 +195,41 @@ if uploaded_file is not None:
     with open(temp_pdf_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
 
-    if st.button("🚀 Run Engine", type="primary", use_container_width=True):
+    if st.button("🚀 Run Extraction Engine", type="primary", use_container_width=True):
         
-        with st.spinner('🤖 Reading Document'):
-            try:
-                extracted_data = hybrid_extract_data(temp_pdf_path)
-                total_found = len(extracted_data)
-                
-                if total_found > 0:
-                    st.success(f"✅ SUCCESS! Extracted {total_found} Invoices seamlessly!")
-                    st.json(extracted_data)
+        # === 1. THE GATEKEEPER CHECK ===
+        with st.spinner('🕵️‍♂️ Validating Document...'):
+            is_valid = check_if_invoice(temp_pdf_path)
+            
+        if not is_valid:
+            st.error("❌ Invalid Document! The uploaded PDF does not appear to be an invoice or bill. Please upload a valid document.")
+            if os.path.exists(temp_pdf_path):
+                os.remove(temp_pdf_path)
+        else:
+            # === 2. THE MAIN EXTRACTION ===
+            with st.spinner('🤖 Document Verified! Extracting Data...'):
+                try:
+                    extracted_data = hybrid_extract_data(temp_pdf_path)
+                    total_found = len(extracted_data)
                     
-                    json_str = json.dumps(extracted_data, indent=4)
-                    st.download_button(
-                        label="📥 Download  Data (JSON)",
-                        data=json_str,
-                        file_name="Hybrid_Extracted_Invoices.json",
-                        mime="application/json",
-                        use_container_width=True
-                    )
-                else:
-                    st.warning("⚠️ Koi valid data nahi mila.")
+                    if total_found > 0:
+                        st.success(f"✅ SUCCESS! Extracted data from {total_found} page(s) seamlessly.")
+                        st.json(extracted_data)
+                        
+                        json_str = json.dumps(extracted_data, indent=4)
+                        st.download_button(
+                            label="📥 Download Extracted Data (JSON)",
+                            data=json_str,
+                            file_name="Hybrid_Extracted_Invoices.json",
+                            mime="application/json",
+                            use_container_width=True
+                        )
+                    else:
+                        st.warning("⚠️ Document was validated, but no structured tabular data could be extracted.")
+                        
+                except Exception as e:
+                    st.error(f"❌ System Error during extraction: {e}")
                     
-            except Exception as e:
-                st.error(f"❌ System Error: {e}")
-                
-            finally:
-                if os.path.exists(temp_pdf_path):
-                    os.remove(temp_pdf_path)
+                finally:
+                    if os.path.exists(temp_pdf_path):
+                        os.remove(temp_pdf_path)

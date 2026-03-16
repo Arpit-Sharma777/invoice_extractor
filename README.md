@@ -4,13 +4,14 @@ A hybrid AI-powered invoice extraction system that combines regex-based pattern 
 
 ## Features
 
-✅ **Hybrid Extraction** - Combines regex precision with AI intelligence  
-✅ **Multi-Page Support** - Handles multi-page PDF invoices  
-✅ **Smart Name Recognition** - Uses AI to accurately identify seller and buyer names  
-✅ **Table Extraction** - Automatically detects and extracts line items with quantities, descriptions, prices  
-✅ **GST/Tax Detection** - Extracts GSTIN numbers and tax information  
-✅ **Invoice Details** - Captures invoice numbers, dates, and totals  
-✅ **JSON Export** - Download extracted data in structured JSON format  
+✅ **Hybrid Extraction** - Combines deterministic regex extraction with AI-based entity detection  
+✅ **Invoice Gatekeeper** - Validates whether an uploaded PDF is likely an invoice before processing  
+✅ **Multi-Page Support** - Processes invoices page by page  
+✅ **Smart Name Recognition** - Uses AI to identify seller and buyer names from context  
+✅ **Table Extraction** - Detects and extracts line items (qty, description, price, subtotal, tax when present)  
+✅ **GST Detection** - Extracts GSTIN numbers using regex patterns  
+✅ **Invoice Details** - Captures invoice number, date, and highest detected amount as total  
+✅ **JSON Export** - Downloads extracted data in structured JSON format  
 
 ## Prerequisites
 
@@ -46,19 +47,23 @@ Before running this application, you need to:
    - Select your PDF file
 
 4. **Extract Data**:
-   - Click the "🚀 Run Engine" button
+  - Click the "🚀 Run Extraction Engine" button
    - Wait for processing to complete
 
 5. **Download Results**:
-   - View results in JSON format
-   - Click "📥 Download Data (JSON)" to save extracted information
+  - View results in JSON format
+  - Click "📥 Download Extracted Data (JSON)" to save extracted information
 
 ## How It Works
 
 ### Phase 1: Regex Engine 🔍
 - Extracts GSTIN numbers using regex patterns
 - Finds invoice numbers and dates
-- Detects monetary amounts
+- Detects monetary amounts and picks the largest value as total amount
+
+### Gatekeeper Validation 🕵️
+- Checks the first page for invoice keywords before running extraction
+- Prevents processing of non-invoice PDFs
 
 ### Phase 2: Table Extraction 📊
 - Identifies invoice line item tables
@@ -87,7 +92,7 @@ The extracted data is returned as JSON with the following structure:
     "date": "01-01-2024",
     "totals": {
       "total_amount": 5000.00,
-      "tax": 500.00
+      "tax": null
     },
     "items": [
       {
@@ -118,6 +123,9 @@ The extracted data is returned as JSON with the following structure:
 
 **Issue**: Application runs slowly  
 **Solution**: This is normal for the first run. Subsequent extractions will be faster.
+
+**Issue**: "Invalid Document!" shown for a valid invoice  
+**Solution**: Ensure invoice-like keywords are present on the first page (for example: Invoice, Tax Invoice, Amount, Qty, Description). If needed, use a clearer export/scan.
 
 ## Requirements
 
